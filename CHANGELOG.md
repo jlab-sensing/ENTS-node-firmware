@@ -50,14 +50,23 @@ firmware versions for a hardware version.
 - Added new sensors:
     - Watermark 200SS Soil Tension Sensor
     - Watermark 200TS Soil Temperature Sensor
-    - DFRobot EDU1057 Lark Weather Station [#339](https://github.com/jlab-sensing/ENTS-node-firmware/pull/339)
-    - ALS-MPM-2F (TL-136 / GL-136) Water Level Sensor [#356](https://github.com/jlab-sensing/ENTS-node-firmware/pull/356)
+    - DFRobot EDU1057 Lark Weather Station [#339](pr339)
+    - ALS-MPM-2F (TL-136 / GL-136) Water Level Sensor [#356](pr356)
+    - Added rain gauge [#373](pr373)
 
 ### Updated
 
 - Teros12 outputs in percentage rather than decimal
 - `lora_app.c` modified to retry LoRa clock sync if unsuccessful on the first try.
-- Fixed BME280 code reading only 0 output [#355](https://github.com/jlab-sensing/ENTS-node-firmware/pull/355).
+- Fixed BME280 code reading only 0 output [#355](pr355).
+
+[pr308]: https://github.com/jlab-sensing/ENTS-node-firmware/pull/308
+[pr339]: https://github.com/jlab-sensing/ENTS-node-firmware/pull/339
+[pr347]: https://github.com/jlab-sensing/ENTS-node-firmware/pull/347
+[pr353]: https://github.com/jlab-sensing/ENTS-node-firmware/pull/353
+[pr355]: https://github.com/jlab-sensing/ENTS-node-firmware/pull/355
+[pr356]: https://github.com/jlab-sensing/ENTS-node-firmware/pull/356
+[pr373]: https://github.com/jlab-sensing/ENTS-node-firmware/pull/373
 
 ## [2.3.7] - 2026-02-03
 
