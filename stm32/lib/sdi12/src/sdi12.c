@@ -192,6 +192,77 @@ SDI12Status SDI12GetMeasurement(uint8_t addr,
   return ret;
 }
 
+SDI12Status SDI12StartMeasurement(uint8_t addr,
+                                  SDI12_Measure_TypeDef *measurement_info,
+                                  uint16_t timeoutMillis) {
+  // Command to request measurement ("0M!" for example)
+  char reqMeas[4];
+  uint8_t size = snprintf(reqMeas, sizeof(reqMeas), "%cM!", addr);
+
+  // Request a measurement and read the "atttn\r\n" response
+  char meas_resp_buffer[REQUEST_MEASURMENT_RESPONSE_SIZE];
+  SDI12SendCommand(reqMeas, size);
+  SDI12Status ret = SDI12ReadData(
+      meas_resp_buffer, REQUEST_MEASURMENT_RESPONSE_SIZE, timeoutMillis);
+  if (ret != SDI12_OK) {
+    return ret;
+  }
+
+  ret = ParseMeasurementResponse(meas_resp_buffer, addr, measurement_info);
+  if (ret != SDI12_OK) {
+    return ret;
+  }
+
+  // data is ready now, no service request will be sent
+  if (measurement_info->Time == 0) {
+    return SDI12_OK;
+  }
+
+  // Block until the sensor sends the service request, noted by a "a\r\n"
+  char service_request_resp[SERVICE_REQUEST_SIZE];
+  ret =
+      SDI12ReadData(service_request_resp, SERVICE_REQUEST_SIZE, timeoutMillis);
+  if (ret != SDI12_OK) {
+    return ret;
+  }
+
+  return ParseServiceRequest(service_request_resp, measurement_info->Address);
+}
+
+SDI12Status SDI12GetData(uint8_t addr, uint8_t index, char *buffer,
+                         uint16_t bufferSize, uint16_t timeoutMillis) {
+  // Command to request data ("0D0!" for example), the SDI-12 specification
+  // only defines D0 through D9
+  if (index > 9 || bufferSize < 4) {
+    return SDI12_ERROR;
+  }
+
+  char sendData[5];
+  uint8_t size =
+      snprintf(sendData, sizeof(sendData), "%cD%u!", addr, (unsigned int)index);
+
+  // clear so a short response is always null terminated
+  memset(buffer, 0, bufferSize);
+
+  SDI12SendCommand(sendData, size);
+
+  // The sensor sends fewer characters than bufferSize in most cases, the read
+  // then ends on the timeout
+  SDI12Status ret = SDI12ReadData(buffer, bufferSize - 1, timeoutMillis);
+  if (ret != SDI12_OK && ret != SDI12_TIMEOUT_ON_READ) {
+    return ret;
+  }
+
+  // remove trailing characters after \r\n
+  char *end = strstr(buffer, "\r\n");
+  if (!end) {
+    return SDI12_ERROR;
+  }
+  *end = '\0';
+
+  return SDI12_OK;
+}
+
 SDI12Status SDI12GetAddress(char *addr, uint16_t timeoutMillis) {
   SDI12Status ret = SDI12_OK;
 

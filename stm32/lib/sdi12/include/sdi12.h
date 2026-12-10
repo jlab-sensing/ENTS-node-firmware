@@ -109,6 +109,41 @@ SDI12Status SDI12GetMeasurement(uint8_t addr,
                                 char *measurement_data, uint16_t timeoutMillis);
 
 /**
+ * @brief Starts a measurement and waits until the data is ready.
+ *
+ * Sends the aM! command, checks the aTTTn response and then blocks until the
+ * service request (a\<CR>\<LF>) is received. Unlike SDI12GetMeasurement() the
+ * data is not read out, use SDI12GetData() to read each of the aD0! through
+ * aD9! data responses. This is required for sensors that return more values
+ * than fit in a single data response, such as the TEROS 54.
+ *
+ * @param addr Address of the sensor
+ * @param measurement_info Structure to store the aTTTn response in
+ * @param timeoutMillis Timeout of each read in milliseconds
+ * @return SDI12Status
+ */
+SDI12Status SDI12StartMeasurement(uint8_t addr,
+                                  SDI12_Measure_TypeDef *measurement_info,
+                                  uint16_t timeoutMillis);
+
+/**
+ * @brief Reads one data response with the aDn! command.
+ *
+ * The response is stored as a null terminated string without the trailing
+ * \<CR>\<LF>. The first character of the response is the sensor address.
+ *
+ * @param addr Address of the sensor
+ * @param index Index n of the data command (0 to 9)
+ * @param buffer Buffer to store the response in
+ * @param bufferSize Size of the buffer, at most bufferSize - 1 characters are
+ * read
+ * @param timeoutMillis Timeout of the read in milliseconds
+ * @return SDI12Status
+ */
+SDI12Status SDI12GetData(uint8_t addr, uint8_t index, char *buffer,
+                         uint16_t bufferSize, uint16_t timeoutMillis);
+
+/**
  * @brief Get the address of the current SDI-12 sensor.
  *
  * Only a single sensor can be connected to the bus at a time.
