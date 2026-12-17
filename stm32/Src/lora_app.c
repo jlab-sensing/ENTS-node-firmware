@@ -83,7 +83,7 @@ typedef enum TxEventType_e {
 /**
  * Join switch period value of the timer in ms
  */
-#define JOIN_TIME 2000
+#define JOIN_TIME 5000
 
 /*---------------------------------------------------------------------------*/
 /*                             LoRaWAN NVM configuration                     */
@@ -308,6 +308,11 @@ static uint8_t AppDataBuffer[LORAWAN_APP_DATA_BUFFER_MAX_SIZE];
  */
 static LmHandlerAppData_t AppData = {0, 0, AppDataBuffer};
 
+/**
+ * @brief Flag tracking whether the application clock has been synced after join
+ */
+static bool clock_synced = false;
+
 /* USER CODE END PV */
 
 /* Exported functions
@@ -361,10 +366,9 @@ void LoRaWAN_Init(void) {
 
   LmHandlerJoin(ActivationType, ForceRejoin);
 
-  // start the tx timer
+  // Create the tx timer; it will be started in OnJoinRequest once joined
   UTIL_TIMER_Create(&TxTimer, TxPeriodicity, UTIL_TIMER_ONESHOT, OnTxTimerEvent,
                     NULL);
-  UTIL_TIMER_Start(&TxTimer);
 
   /* USER CODE BEGIN LoRaWAN_Init_Last */
 
@@ -426,7 +430,7 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
 
 static void OnRxData(LmHandlerAppData_t *appData, LmHandlerRxParams_t *params) {
   /* USER CODE BEGIN OnRxData_1 */
-  if ((appData != NULL) || (params != NULL)) {
+  if ((appData != NULL) && (params != NULL)) {
     static const char *slotStrings[] = {
         "1", "2", "C", "C Multicast", "B Ping-Slot", "B Multicast Ping-Slot"};
 
@@ -463,7 +467,8 @@ static void OnRxData(LmHandlerAppData_t *appData, LmHandlerRxParams_t *params) {
       case LORAWAN_DEBUG_MESSAGE_PORT:
         APP_LOG(TS_OFF, VLEVEL_H,
                 "Received downlink debug message on port %u (size %u) : %.*s\r\n",
-                appData->Port, appData->BufferSize, (char *)(appData->Buffer), appData->BufferSize);
+                appData->Port, appData->BufferSize, appData->BufferSize,
+                (char *)(appData->Buffer));
         break;
 
       case LORAWAN_SWITCH_CLASS_PORT:
@@ -530,9 +535,10 @@ static void SendTxData(void) {
   /* USER CODE BEGIN SendTxData_1 */
 
   // preconditions
-
-  // local flag for if clock has been synced
-  static bool clock_synced = false;
+  if (LmHandlerJoinStatus() != LORAMAC_HANDLER_SET) {
+    LmHandlerJoin(ActivationType, ForceRejoin);
+    return;
+  }
 
   // Sync clock
   if (!clock_synced) {
@@ -667,8 +673,10 @@ static void OnTxTimerEvent(void *context) {
   UTIL_SEQ_SetTask((1 << CFG_SEQ_Task_LoRaSendOnTxTimerOrButtonEvent),
                    CFG_SEQ_Prio_0);
 
-  /*Wait for next tx slot*/
-  UTIL_TIMER_Start(&TxTimer);
+  /*Wait for next tx slot when joined*/
+  if (LmHandlerJoinStatus() == LORAMAC_HANDLER_SET) {
+    UTIL_TIMER_Start(&TxTimer);
+  }
   /* USER CODE BEGIN OnTxTimerEvent_2 */
 
   /* USER CODE END OnTxTimerEvent_2 */
@@ -714,8 +722,13 @@ static void OnJoinRequest(LmHandlerJoinParams_t *joinParams) {
         APP_LOG(TS_OFF, VLEVEL_M, "OTAA =====================\r\n");
       }
 
+      clock_synced = false;
+      TxPeriodicity = 10000;
+      UTIL_TIMER_SetPeriod(&TxTimer, TxPeriodicity);
+      UTIL_TIMER_Start(&TxTimer);
     } else {
       APP_LOG(TS_OFF, VLEVEL_M, "\r\n###### = JOIN FAILED\r\n");
+      UTIL_TIMER_Start(&TxTimer);
     }
   }
   /* USER CODE END OnJoinRequest_1 */
@@ -819,9 +832,9 @@ static void StopJoin(void) {
       ActivationType = ACTIVATION_TYPE_ABP;
       APP_LOG(TS_OFF, VLEVEL_M, "LmHandler switch to ABP mode\r\n");
     }
+    clock_synced = false;
     LmHandlerConfigure(&LmHandlerParams);
     LmHandlerJoin(ActivationType, true);
-    UTIL_TIMER_Start(&TxTimer);
   }
   UTIL_TIMER_Start(&StopJoinTimer);
   /* USER CODE BEGIN StopJoin_Last */
