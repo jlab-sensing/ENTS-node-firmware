@@ -36,6 +36,7 @@
 #include "phytos31.h"
 #include "sen0308.h"
 #include "sensors.h"
+#include "solenoid.h"
 #include "status_led.h"
 #include "tca9535.h"
 #include "teros12.h"
@@ -117,9 +118,11 @@ int main(void) {
   // GPIO expander
   TCA9535Init(false);
 
+  HAL_Delay(2000);
+
   // Enable ESP32 and initialize ESP32 controller module.
   ControllerInit();
-
+  HAL_Delay(2000);
   if (!ControllerPowerWakeup()) {
     APP_LOG(TS_OFF, VLEVEL_M, "Error waking up ESP32!\n");
   }
@@ -136,7 +139,7 @@ int main(void) {
 
   // currently not functional
   // FIFO_Init();
-
+  HAL_Delay(2000);
   APP_LOG(TS_OFF, VLEVEL_M, "Enabling Sensors\n");
   APP_LOG(TS_OFF, VLEVEL_M, "----------------\n");
 
@@ -222,6 +225,8 @@ int main(void) {
     }
     // TODO add support for dummy sensor
   }
+
+  SolenoidInit(15, SOLENOID_TYPE_LATCH_NO);
 
   StatusLedFlashFast();
 

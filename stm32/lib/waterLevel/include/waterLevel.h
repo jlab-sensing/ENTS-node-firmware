@@ -31,18 +31,41 @@ extern "C" {
 #define WATER_LEVEL_BIAS -0.662
 
 // Water level sensors are typically marked with their maximum sensing depth.
-#define WATER_LEVEL_SENSOR_MAX_DEPTH_M 2.0
-
-// Resistor value used to read the current output from the 4-20 mA sensor.
-#define WATER_LEVEL_RESISTOR_OHMS 150.0
+#define WATER_LEVEL_SENSOR_MAX_DEPTH_M 3.0
 
 #define WATER_LEVEL_I_MIN 0.004
 #define WATER_LEVEL_I_MAX 0.020
+
+// Reading water level can be done using a 4-20mA adapter or measuring the
+// voltage across a resistor (ex. 150 Ohm) in series with the load.
+// #define WATER_LEVEL_ADAPTER
+#define WATER_LEVEL_RESISTOR_DIVIDER
+
+#if defined(WATER_LEVEL_ADAPTER) && \
+    defined(WATER_LEVEL_RESISTOR_DIVIDER)
+#error Enable only one of the water level measurement modes in waterLevel.h.
+#endif
+
+#ifdef WATER_LEVEL_ADAPTER
+
+// Tune the 4-20 mA adapter such that:
+// 0 mA = 0 V
+// 20 mA = 3.3 V
+// (resulting in) 4 mA = 3.3 V * 4mA/20mA = 0.66 V
+#define WATER_LEVEL_V_MIN 0.66
+#define WATER_LEVEL_V_MAX 3.3
+
+#elif defined WATER_LEVEL_RESISTOR_DIVIDER
+
+// Resistor value used to read the current output from the 4-20 mA sensor.
+#define WATER_LEVEL_RESISTOR_OHMS 150.0
 
 // V_min = 4 mA * 150 Ohm = 600 mV
 // V_max = 20 mA * 150 Ohm = 3000 mV
 #define WATER_LEVEL_V_MIN (WATER_LEVEL_I_MIN * WATER_LEVEL_RESISTOR_OHMS)
 #define WATER_LEVEL_V_MAX (WATER_LEVEL_I_MAX * WATER_LEVEL_RESISTOR_OHMS)
+
+#endif
 
 // Macro for converting voltages in the range [V_min, V_max] to the depth in
 // range [0m, WATER_LEVEL_SENSOR_MAX_DEPTH_M]

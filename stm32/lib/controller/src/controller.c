@@ -67,7 +67,7 @@ void ControllerDeviceEnable(void) {
   // Not recommended to go below 500 ms. ESP32 may fail to receive a
   // subsequent command when there is <500 ms delay between ESP32_EN
   // being enabled and the next I2C transaction with the ESP32.
-  HAL_Delay(500);
+  HAL_Delay(1000);
 }
 
 void ControllerDeviceDisable(void) {
