@@ -43,6 +43,7 @@
 #include "status_led.h"
 #include "userConfig.h"
 #include "user_config.h"
+#include "utilities.h"
 
 /* USER CODE END Includes */
 
@@ -96,6 +97,8 @@ typedef enum TxEventType_e {
 
 /* USER CODE BEGIN PD */
 #define TIMESYNC_PERIOD 1000
+#define JOIN_BACKOFF_MIN_MS 10000UL
+#define JOIN_BACKOFF_MAX_MS 3600000UL
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -313,6 +316,11 @@ static LmHandlerAppData_t AppData = {0, 0, AppDataBuffer};
  */
 static bool clock_synced = false;
 
+/**
+ * @brief Number of consecutive failed join attempts for exponential backoff
+ */
+static uint32_t join_retry_count = 0;
+
 /* USER CODE END PV */
 
 /* Exported functions
@@ -425,7 +433,19 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
 
 /* Private functions ---------------------------------------------------------*/
 /* USER CODE BEGIN PrFD */
-
+/**
+ * @brief Compute randomized exponential backoff delay for join retries
+ * @param retry_count Number of consecutive failed join attempts
+ * @return Delay in milliseconds, clamped to [JOIN_BACKOFF_MIN_MS, JOIN_BACKOFF_MAX_MS]
+ */
+static uint32_t GetJoinBackoffMs(uint32_t retry_count) {
+  uint32_t shift = (retry_count < 9U) ? retry_count : 9U;
+  uint32_t base = JOIN_BACKOFF_MIN_MS << shift;
+  if (base > JOIN_BACKOFF_MAX_MS) {
+    base = JOIN_BACKOFF_MAX_MS;
+  }
+  return (base / 2U) + (uint32_t)randr(0, (int32_t)(base / 2U));
+}
 /* USER CODE END PrFD */
 
 static void OnRxData(LmHandlerAppData_t *appData, LmHandlerRxParams_t *params) {
@@ -722,12 +742,19 @@ static void OnJoinRequest(LmHandlerJoinParams_t *joinParams) {
         APP_LOG(TS_OFF, VLEVEL_M, "OTAA =====================\r\n");
       }
 
+      join_retry_count = 0;
       clock_synced = false;
       TxPeriodicity = 10000;
       UTIL_TIMER_SetPeriod(&TxTimer, TxPeriodicity);
       UTIL_TIMER_Start(&TxTimer);
     } else {
       APP_LOG(TS_OFF, VLEVEL_M, "\r\n###### = JOIN FAILED\r\n");
+      uint32_t backoff_ms = GetJoinBackoffMs(join_retry_count);
+      if (join_retry_count < 9U) {
+        join_retry_count++;
+      }
+      APP_LOG(TS_OFF, VLEVEL_M, "Retrying join in %lu ms\r\n", backoff_ms);
+      UTIL_TIMER_SetPeriod(&TxTimer, backoff_ms);
       UTIL_TIMER_Start(&TxTimer);
     }
   }
@@ -832,6 +859,7 @@ static void StopJoin(void) {
       ActivationType = ACTIVATION_TYPE_ABP;
       APP_LOG(TS_OFF, VLEVEL_M, "LmHandler switch to ABP mode\r\n");
     }
+    join_retry_count = 0;
     clock_synced = false;
     LmHandlerConfigure(&LmHandlerParams);
     LmHandlerJoin(ActivationType, true);
