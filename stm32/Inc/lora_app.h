@@ -80,14 +80,14 @@ extern "C" {
  * LoRaWAN Adaptive Data Rate
  * @note Please note that when ADR is enabled the end-device should be static
  */
-#define LORAWAN_ADR_STATE LORAMAC_HANDLER_ADR_ON
+#define LORAWAN_ADR_STATE LORAMAC_HANDLER_ADR_OFF
 
 /*!
  * LoRaWAN Default Data Rate
  * @note Please note that LORAWAN_DEFAULT_DATA_RATE is used only when
  * LORAWAN_ADR_STATE is disabled
  */
-#define LORAWAN_DEFAULT_DATA_RATE DR_0
+#define LORAWAN_DEFAULT_DATA_RATE DR_1
 
 /*!
  * LoRaWAN Default Tx output power

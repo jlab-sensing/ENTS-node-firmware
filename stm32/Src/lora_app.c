@@ -21,6 +21,7 @@
 #include "lora_app.h"
 
 #include "LmHandler.h"
+#include "LoRaMac.h"
 #include "adc_if.h"
 #include "app_version.h"
 #include "flash_if.h"
@@ -617,12 +618,27 @@ static void SendTxData(void) {
   uint8_t battery_level = GetBatteryLevel();
   uint16_t temperature = SYS_GetTemperatureLevel();
 
-  // Get max LoRaWAN payload size
-  LoRaMacRegion_t region = 0;
-  LmHandlerGetActiveRegion(&region);
-  int8_t dr = 0;
-  LmHandlerGetTxDatarate(&dr);
-  uint8_t max_payload_size = lorawan_max_payload(region, dr);
+  // Get max LoRaWAN application payload size (accounting for MAC commands)
+  LoRaMacTxInfo_t txInfo = {0};
+  uint8_t max_payload_size = 0;
+  if (LoRaMacQueryTxPossible(0, &txInfo) == LORAMAC_STATUS_OK) {
+    max_payload_size = txInfo.MaxPossibleApplicationDataSize;
+  } else {
+    LoRaMacRegion_t region = 0;
+    LmHandlerGetActiveRegion(&region);
+    int8_t dr = 0;
+    LmHandlerGetTxDatarate(&dr);
+    max_payload_size = lorawan_max_payload(region, dr);
+  }
+
+  if (max_payload_size == 0) {
+    APP_LOG(TS_ON, VLEVEL_M,
+            "No payload space available (flushing MAC commands)\r\n");
+    AppData.BufferSize = 0;
+    AppData.Port = LORAWAN_SPS_MEAS_GENERIC_PORT;
+    LmHandlerSend(&AppData, LORAMAC_HANDLER_UNCONFIRMED_MSG, false);
+    return;
+  }
 
   PayloadStatus payload_status = PAYLOAD_OK;
   payload_status = FormatPayload(AppData.Buffer, max_payload_size,
@@ -740,6 +756,10 @@ static void OnJoinRequest(LmHandlerJoinParams_t *joinParams) {
         APP_LOG(TS_OFF, VLEVEL_M, "ABP ======================\r\n");
       } else {
         APP_LOG(TS_OFF, VLEVEL_M, "OTAA =====================\r\n");
+      }
+
+      if (LmHandlerParams.AdrEnable == LORAMAC_HANDLER_ADR_OFF) {
+        LmHandlerSetTxDatarate(LORAWAN_DEFAULT_DATA_RATE);
       }
 
       join_retry_count = 0;
