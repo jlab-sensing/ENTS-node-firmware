@@ -640,9 +640,10 @@ static void SendTxData(void) {
     return;
   }
 
-  PayloadStatus payload_status = PAYLOAD_OK;
-  payload_status = FormatPayload(AppData.Buffer, max_payload_size,
-                                 (size_t *)&AppData.BufferSize);
+  size_t payload_length = 0;
+  PayloadStatus payload_status =
+      FormatPayload(AppData.Buffer, max_payload_size, &payload_length);
+  AppData.BufferSize = (uint8_t)payload_length;
   if (payload_status == PAYLOAD_ERROR) {
     APP_LOG(TS_ON, VLEVEL_M, "Error formatting payload\r\n");
     return;
