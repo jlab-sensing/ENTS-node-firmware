@@ -46,10 +46,10 @@ int main(void) {
 
   APP_LOG(TS_OFF, VLEVEL_H, "example_solenoid_lora_downlink.c.\r\n");
 
-  SolenoidInit(16, SOLENOID_TYPE_LATCH_NO);
-  SolenoidInit(18, SOLENOID_TYPE_LATCH_NO);
-  SolenoidInit(19, SOLENOID_TYPE_HOLD_NO);
-  SolenoidInit(21, SOLENOID_TYPE_HOLD_NC);
+  SolenoidInit(15, SOLENOID_TYPE_LATCH_NO);
+  // SolenoidInit(18, SOLENOID_TYPE_LATCH_NO);
+  // SolenoidInit(19, SOLENOID_TYPE_HOLD_NO);
+  // SolenoidInit(21, SOLENOID_TYPE_HOLD_NC);
 
   SysTime_t current_time;
   SysTime_t previous_uplink = {.Seconds = 0, .SubSeconds = 0};

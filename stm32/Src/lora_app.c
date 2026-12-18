@@ -542,6 +542,7 @@ static void OnRxData(LmHandlerAppData_t *appData, LmHandlerRxParams_t *params) {
 
       case LORAWAN_SOLENOID_PORT:
         // See stm32/lib/solenoid/include/solenoid.h for command format.
+        APP_LOG(TS_OFF, VLEVEL_H, "SolenoidHandleCommand.\r\n");
         SolenoidHandleCommand(appData);
         break;
 

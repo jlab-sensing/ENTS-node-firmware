@@ -28,6 +28,8 @@ void SolenoidInit(uint8_t physical_pin, SolenoidType type) {
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
 
+  s[physical_pin].type  = type;
+
   if (s[physical_pin].type == SOLENOID_TYPE_HOLD_NO) {
     s[physical_pin].state = SOLENOID_STATE_OFF;
   } else if (s[physical_pin].type == SOLENOID_TYPE_HOLD_NC) {
@@ -149,11 +151,14 @@ void SolenoidInit(uint8_t physical_pin, SolenoidType type) {
 }
 
 void SolenoidChangeState(uint8_t physical_pin, SolenoidState state_to_apply) {
+      APP_LOG(TS_OFF, VLEVEL_H, "\tSolenoidChangeState pin %d apply %d.\r\n", physical_pin, state_to_apply);
   if (state_to_apply == s[physical_pin].state) {
     // Solenoid is already in the correct state.
+      APP_LOG(TS_OFF, VLEVEL_H, "\tsolenoid is already in correct state.\r\n");
     return;
   } else if (state_to_apply != SOLENOID_STATE_OFF &&
              state_to_apply != SOLENOID_STATE_ON) {
+      APP_LOG(TS_OFF, VLEVEL_H, "\tinvalid state, skip.\r\n");
     // invalid state_to_apply, do not act.
     return;
   }
@@ -165,6 +170,7 @@ void SolenoidChangeState(uint8_t physical_pin, SolenoidState state_to_apply) {
 
   if (dev == STM32_GPIO) {
     if (s[physical_pin].type == SOLENOID_TYPE_LATCH_NO) {
+      APP_LOG(TS_OFF, VLEVEL_H, "\tPIN %d is LATCH_NO, toggling now...\r\n", physical_pin);
       HAL_GPIO_WritePin((GPIO_TypeDef *)port, (uint16_t)pin, GPIO_PIN_SET);
       HAL_Delay(SOLENOID_LATCH_DELAY_MS);
       HAL_GPIO_WritePin((GPIO_TypeDef *)port, (uint16_t)pin, GPIO_PIN_RESET);
@@ -178,6 +184,7 @@ void SolenoidChangeState(uint8_t physical_pin, SolenoidState state_to_apply) {
       GPIO_PIN_RESET = 0
       GPIO_PIN_SET = 1
       */
+      APP_LOG(TS_OFF, VLEVEL_H, "\tPIN %d is NOT a latching, inverting now...\r\n", physical_pin);
       HAL_GPIO_WritePin((GPIO_TypeDef *)port, (uint16_t)pin,
                         (s[physical_pin].type + state_to_apply) % 2);
     }
@@ -192,6 +199,7 @@ void SolenoidChangeState(uint8_t physical_pin, SolenoidState state_to_apply) {
     }
   } else {
     // Invalid pin/device
+      APP_LOG(TS_OFF, VLEVEL_H, "\tdevice invalid.\r\n");
     return;
   }
 
@@ -316,6 +324,7 @@ void SolenoidHandleCommand(LmHandlerAppData_t *appData) {
   }
 
   if (appData->Buffer[0] == 1) {
+        APP_LOG(TS_OFF, VLEVEL_H, "\tversion 1 solenoid command.\r\n");
     if (appData->BufferSize != 2) {
       APP_LOG(TS_OFF, VLEVEL_H,
               "SolenoidHandleCommand: V1 command Buffer size invalid (%d "
@@ -326,13 +335,15 @@ void SolenoidHandleCommand(LmHandlerAppData_t *appData) {
 
     if (appData->Buffer[1] == SOLENOID_COMMAND_CLOSE) {
       for (int i = 0; i < (sizeof(s) / sizeof(Solenoid)); i++) {
-        if (s->initialized) {
+        if (s[i].initialized) {
+        APP_LOG(TS_OFF, VLEVEL_H, "%d INITIALIZED: CLOSING NOW.\r\n", i);
           SolenoidChangeState(i, SOLENOID_STATE_OFF);
         }
       }
     } else if (appData->Buffer[1] == SOLENOID_COMMAND_OPEN) {
       for (int i = 0; i < (sizeof(s) / sizeof(Solenoid)); i++) {
-        if (s->initialized) {
+        if (s[i].initialized) {
+        APP_LOG(TS_OFF, VLEVEL_H, "%d INITIALIZED: OPENING NOW.\r\n", i);
           SolenoidChangeState(i, SOLENOID_STATE_ON);
         }
       }
