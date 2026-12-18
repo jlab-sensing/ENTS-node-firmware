@@ -19,10 +19,11 @@ PayloadStatus FormatPayload(uint8_t* buffer, size_t size, size_t* length) {
   // would be automatically handled and optimized for packet size.
   Metadata meta = Metadata_init_default;
 
-  // Loop until the payload size is exceeded
-  while (current_payload_size <= size) {
+  // Loop until the payload size is exceeded or meas array is full
+  while (current_payload_size <= size && meas_count < 16) {
     // get next serialized measurement
-    fram_status = FramPeek(meas_count, buffer, (uint8_t*) length);
+    uint8_t fram_len = 0;
+    fram_status = FramPeek(meas_count, buffer, &fram_len);
     if (fram_status == FRAM_BUFFER_EMPTY || fram_status == FRAM_OUT_OF_RANGE) {
       // no more data to read
       if (meas_count == 0) {
@@ -37,36 +38,57 @@ PayloadStatus FormatPayload(uint8_t* buffer, size_t size, size_t* length) {
     }
 
     APP_LOG(TS_ON, VLEVEL_H, "FramPeek(idx=%d, data=0x%p, length=%d): 0x",
-            meas_count, buffer, *((uint8_t*)length));
-    for (uint8_t i = 0; i < *((uint8_t*)length); i++) {
+            meas_count, buffer, fram_len);
+    for (uint8_t i = 0; i < fram_len; i++) {
       APP_LOG(TS_OFF, VLEVEL_H, " %02X", buffer[i]);
     }
     APP_LOG(TS_OFF, VLEVEL_H, "\r\n");
 
     // decode measurement
     sensor_status =
-        DecodeSensorMeasurement(buffer, *((uint8_t*)length), &meas[meas_count++]);
+        DecodeSensorMeasurement(buffer, fram_len, &meas[meas_count]);
     if (sensor_status != SENSOR_OK) {
       APP_LOG(TS_ON, VLEVEL_M,
               "Error decoding sensor measurement from buffer. SensorStatus = %d\r\n", sensor_status);
       return PAYLOAD_ERROR;
     }
 
+    size_t next_payload_size = 0;
     sensor_status = RepeatedSensorMeasurementsSize(meta, meas,
-        meas_count, &current_payload_size); 
+        meas_count + 1, &next_payload_size);
     if (sensor_status != SENSOR_OK) {
       APP_LOG(TS_ON, VLEVEL_M,
               "Error calculating repeated sensor measurements size. SensorStatus = %d\r\n", sensor_status);
       return PAYLOAD_ERROR;
     }
+
+    if (next_payload_size > size) {
+      if (meas_count == 0) {
+        APP_LOG(TS_ON, VLEVEL_M,
+                "Single measurement (%u B) exceeds max payload (%u B)\r\n",
+                (unsigned int)next_payload_size, (unsigned int)size);
+        return PAYLOAD_ERROR;
+      }
+      break;
+    }
+
+    meas_count++;
+    current_payload_size = next_payload_size;
   }
 
-  // when exit we are over the payload limit so back off one
-  //meas_count--;
+  if (meas_count == 0) {
+    return PAYLOAD_NO_DATA;
+  }
 
   // encode measurements into AppData buffer
-  EncodeRepeatedSensorMeasurements(meta, meas,
+  sensor_status = EncodeRepeatedSensorMeasurements(meta, meas,
       meas_count, buffer, size, length);
+  if (sensor_status != SENSOR_OK) {
+    APP_LOG(TS_ON, VLEVEL_M,
+            "Error encoding repeated sensor measurements. SensorStatus = %d\r\n",
+            sensor_status);
+    return PAYLOAD_ERROR;
+  }
 
   // drop uploaded measurements
   for (int i = 0; i < meas_count; i++) {

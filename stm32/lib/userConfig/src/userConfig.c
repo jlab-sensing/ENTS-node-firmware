@@ -75,7 +75,7 @@ static bool checked;
 #define KARE_DEMO_SOIL_MOISTURE_ATMOSPHERE 32
 
 // Change this define to switch to the hardcoded user config for that board.
-#define TEST_USER_CONFIG_CELL KARE_DEMO_WEATHER_STATION
+#define TEST_USER_CONFIG_CELL KARE_IRRIGATION_BLACK
 
 // Put in the wifi hotspot details here (to be applied to all configs).
 #define TEST_USER_CONFIG_WIFI_SSID "NodeFlow"
@@ -374,7 +374,7 @@ const static UserConfiguration testConfig = {
     .Upload_interval = TEST_USER_CONFIG_UPLOAD_INTERVAL,
     .enabled_sensors_multiple_count = 2,
     .enabled_sensors_multiple = {{EnabledSensor_D10, 2595, 18},
-                                 {EnabledSensor_SEN0257, 2595, 21}},
+                                 {EnabledSensor_SEN0257, 2595, 21}},  
 #elif TEST_USER_CONFIG_CELL == KARE_DEMO_WEATHER_STATION
     .logger_id = 2017,
     .cell_id = 3692,

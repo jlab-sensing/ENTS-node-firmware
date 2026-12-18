@@ -32,18 +32,18 @@ int main(void) {
           "example_solenoid.c . Attach DC latching solenoid to pin 18 (A15) in "
           "NO position.\r\n");
 
-  SolenoidInit(18, SOLENOID_TYPE_LATCH_NO);
+  SolenoidInit(15, SOLENOID_TYPE_LATCH_NO);
 
   while (1) {
     // Open solenoid
     APP_LOG(TS_OFF, VLEVEL_H, "Opening solenoid...\r\n");
-    SolenoidChangeState(18, SOLENOID_STATE_ON);
+    SolenoidChangeState(15, SOLENOID_STATE_ON);
 
     HAL_Delay(5000);
 
     // Close solenoid
     APP_LOG(TS_OFF, VLEVEL_H, "Closing solenoid...\r\n");
-    SolenoidChangeState(18, SOLENOID_STATE_OFF);
+    SolenoidChangeState(15, SOLENOID_STATE_OFF);
 
     HAL_Delay(5000);
   }

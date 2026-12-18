@@ -128,7 +128,9 @@ extern "C" {
  * channels. \ this default mask can be modified in the RegionXXXXXInitDefaults
  * function associated with the active region.
  */
-#define HYBRID_ENABLED 0
+#define HYBRID_ENABLED 1
+#define HYBRID_DEFAULT_MASK0 0xFF00 /* channels 8-15 (TTN FSB 2) */
+#define HYBRID_DEFAULT_MASK4 0x0002 /* 500 kHz channel 65 (TTN FSB 2) */
 
 /*!
  * @brief Define the read access of the keys in memory
