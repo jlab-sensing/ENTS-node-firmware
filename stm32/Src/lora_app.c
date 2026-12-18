@@ -563,43 +563,15 @@ static void SendTxData(void) {
 
   // Sync clock
   if (!clock_synced) {
-    // send request and heck return
+    // send request and check return
     if (LmhpClockSyncAppTimeReq() == LORAMAC_HANDLER_SUCCESS) {
-      APP_LOG(TS_OFF, VLEVEL_M, "Clock sync request send successfully\r\n")
-      // toggle flag
-      clock_synced = true;
-
-      // Stop webserver after 60 seconds
-      UserConfigSetupStop(60);
-
-      const UserConfiguration *cfg = UserConfigGet();
-      // convert interval to ms
-      TxPeriodicity = (cfg->Upload_interval * 1000);
-      // divide by number of sensors
-      // NOTE John I think this is zero indexed so we need to add 1
-      TxPeriodicity /= cfg->enabled_sensors_multiple_count + 1;
-      // divide by 2 to keep upload buffer empty for failed uploads
-      TxPeriodicity /= 2;
-
-      APP_LOG(TS_OFF, VLEVEL_M, "Upload interval set to %lums\r\n",
-              TxPeriodicity);
-
-      // clamp to 10s
-      if (TxPeriodicity < 10000) {
-        TxPeriodicity = 10000;
-        APP_LOG(TS_OFF, VLEVEL_L,
-                "Warning : upload interval too low, clamping to 10s\r\n");
-      }
-
-      UTIL_TIMER_SetPeriod(&TxTimer, TxPeriodicity);
-
-      // start taking measurements
-      SensorsStart();
+      APP_LOG(TS_OFF, VLEVEL_M,
+              "Clock sync request sent, waiting for response\r\n");
     } else {
       APP_LOG(TS_OFF, VLEVEL_M,
               "Could not sync clock, retrying on next tx\r\n");
     }
-    // otherwise return
+    // wait for OnSysTimeUpdate() before starting measurements
     return;
   }
 
@@ -789,7 +761,38 @@ static void OnBeaconStatusChange(LmHandlerBeaconParams_t *params) {
 
 static void OnSysTimeUpdate(void) {
   /* USER CODE BEGIN OnSysTimeUpdate_1 */
+  if (!clock_synced) {
+    clock_synced = true;
 
+    // Stop webserver after 60 seconds
+    UserConfigSetupStop(60);
+
+    const UserConfiguration *cfg = UserConfigGet();
+    // convert interval to ms
+    TxPeriodicity = (cfg->Upload_interval * 1000);
+    // divide by number of sensors
+    // NOTE John I think this is zero indexed so we need to add 1
+    TxPeriodicity /= cfg->enabled_sensors_multiple_count + 1;
+    // divide by 2 to keep upload buffer empty for failed uploads
+    TxPeriodicity /= 2;
+
+    APP_LOG(TS_OFF, VLEVEL_M, "Upload interval set to %lums\r\n",
+            TxPeriodicity);
+
+    // clamp to 10s
+    if (TxPeriodicity < 10000) {
+      TxPeriodicity = 10000;
+      APP_LOG(TS_OFF, VLEVEL_L,
+              "Warning : upload interval too low, clamping to 10s\r\n");
+    }
+
+    UTIL_TIMER_Stop(&TxTimer);
+    UTIL_TIMER_SetPeriod(&TxTimer, TxPeriodicity);
+    UTIL_TIMER_Start(&TxTimer);
+
+    // start taking measurements now that SysTime is valid
+    SensorsStart();
+  }
   /* USER CODE END OnSysTimeUpdate_1 */
 }
 
